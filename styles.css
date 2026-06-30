@@ -104,6 +104,22 @@ body{
 .tnode-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .btn.small.staron{color:#ffd166;border-color:#5a4a1e}
 
+/* визуальное дерево (SVG) */
+.treesvg{width:100%;display:block;margin-top:2px}
+.treesvg text{font-family:inherit}
+.svg-spine{stroke:#2c3a52;stroke-width:3;stroke-linecap:round}
+.svg-station{fill:#6c8cff;stroke:#0f1115;stroke-width:2}
+.svg-link{stroke:#2c3a52;stroke-width:1.6;fill:none}
+.svg-node{cursor:pointer}
+.svg-node:active{opacity:.8}
+.svg-nt{fill:#e7ecf3;font-size:11px;font-weight:600}
+.svg-tier{fill:#8a97a8;font-size:11px;font-weight:700;letter-spacing:.04em}
+.focus-grades{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.fg{display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:9px;background:#0d1016;border:1px solid var(--line);font-size:14px;font-weight:600;opacity:.5}
+.fg.on{opacity:1;border-color:#2c426e;background:#15243a}
+.fg.next{opacity:1;border-style:dashed;border-color:var(--acc)}
+.btn.ghost.staron{color:#ffd166;border-color:#5a4a1e}
+
 /* item card */
 .item{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .item-main{display:flex;gap:11px;align-items:flex-start;min-width:0;flex:1}

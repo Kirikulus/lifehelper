@@ -5,6 +5,7 @@ window.LH = window.LH || {};
   var store = LH.store;
   var TAB = 'today';
   var TREE_DOM = 'gd';
+  var OPEN_NODE = null;
   var app, view;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -312,6 +313,74 @@ window.LH = window.LH || {};
       '<div class="tnode-top"><span class="tnode-title">' + esc(nd.title) + '</span><span class="tnode-dots">' + dots + '</span></div>' +
       prog + hint + '<div class="tnode-btns">' + btns + '</div></div>';
   }
+  function truncate(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function gradeColor(g) { return ['#3a4250', '#4a5f86', '#6c8cff', '#3ecf8e', '#ffc25a'][g] || '#3a4250'; }
+
+  // Визуальное дерево домена: ствол по центру, узлы-ветви по сторонам, станции-тиры, флаг в конце
+  function renderTreeSVG(domId) {
+    var T = LH.TREE, ns = T.byDomain(domId);
+    var W = 360, cx = W / 2, pad = 18, rowH = 60, boxW = 150, boxH = 46;
+    var y = pad, body = '', lastNodeY = pad;
+    for (var tier = 1; tier <= 5; tier++) {
+      var arr = ns.filter(function (x) { return x.tier === tier; });
+      if (!arr.length) continue;
+      var stationY = y + 12;
+      body += '<text x="' + cx + '" y="' + (y + 2) + '" text-anchor="middle" class="svg-tier">T' + tier + ' · ' + T.TIER_LABEL[tier] + '</text>';
+      body += '<circle cx="' + cx + '" cy="' + stationY + '" r="6" class="svg-station"/>';
+      y = stationY + 20;
+      arr.forEach(function (nd, i) {
+        var g = store.nodeGrade(nd.id), p = store.state().tree[nd.id], active = !!(p && p.active);
+        var nodeY = y, midY = y + boxH / 2;
+        var left = i % 2 === 0;
+        var boxX = left ? (cx - 20 - boxW) : (cx + 20);
+        var edgeX = left ? (cx - 20) : (cx + 20);
+        var col = gradeColor(g);
+        body += '<path d="M ' + cx + ' ' + midY + ' H ' + edgeX + '" class="svg-link"/>';
+        body += '<g data-action="node-open" data-id="' + esc(nd.id) + '" class="svg-node">';
+        body += '<rect x="' + boxX + '" y="' + nodeY + '" width="' + boxW + '" height="' + boxH + '" rx="10" fill="#161a21" stroke="' + col + '" stroke-width="' + (active ? 2.6 : 1.4) + '"/>';
+        if (active) body += '<text x="' + (boxX + boxW - 9) + '" y="' + (nodeY + 16) + '" text-anchor="end" font-size="12">★</text>';
+        body += '<text x="' + (boxX + 11) + '" y="' + (nodeY + 18) + '" class="svg-nt">' + esc(truncate(nd.title, 17)) + '</text>';
+        for (var gi = 1; gi <= 4; gi++) body += '<circle cx="' + (boxX + 13 + (gi - 1) * 13) + '" cy="' + (nodeY + 33) + '" r="4.6" fill="' + (gi <= g ? gradeColor(gi) : '#222a36') + '"' + (gi === g + 1 ? ' stroke="#6c8cff" stroke-width="1.4"' : '') + '/>';
+        body += '</g>';
+        lastNodeY = midY;
+        y += rowH;
+      });
+      y += 8;
+    }
+    var H = y + 18;
+    var spine = '<line x1="' + cx + '" y1="' + pad + '" x2="' + cx + '" y2="' + lastNodeY + '" class="svg-spine"/>';
+    var flag = '<text x="' + cx + '" y="' + (H - 2) + '" text-anchor="middle" font-size="22">🏁</text>';
+    return '<svg class="treesvg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" preserveAspectRatio="xMidYMin meet">' + spine + body + flag + '</svg>';
+  }
+
+  // Детальная карточка узла (модалка по тапу)
+  function nodeFocusBody(id) {
+    var T = LH.TREE, nd = store.treeNode(id); if (!nd) return '';
+    var g = store.nodeGrade(id), hours = store.nodeHours(id), met = store.prereqMet(id), canAdv = store.canAdvance(id);
+    var p = store.state().tree[id], active = !!(p && p.active);
+    var dom = T.domains.filter(function (d) { return d.id === nd.domain; })[0];
+    var h = '<h3>' + esc(nd.title) + '</h3>';
+    h += '<div class="muted small">' + (dom ? dom.icon + ' ' + esc(dom.title) : '') + ' · T' + nd.tier + ' ' + T.TIER_LABEL[nd.tier] + ' · размер ' + nd.size + '</div>';
+    h += '<div class="focus-grades">';
+    for (var gi = 1; gi <= 4; gi++) {
+      var need = store.hoursForGrade(nd, gi);
+      var stt = gi <= g ? 'on' : (gi === g + 1 && (g < 1 || canAdv) ? 'next' : '');
+      h += '<div class="fg ' + stt + '">' + T.GRADE_ICON[gi] + ' ' + T.GRADE_LABEL[gi] + '<span class="muted small">' + (gi === 1 ? 'старт' : need + ' ч') + '</span></div>';
+    }
+    h += '</div>';
+    if (g >= 1 && g < 4) { var nn = store.hoursForGrade(nd, g + 1); h += '<div class="tprog">' + bar(Math.min(100, 100 * hours / nn), canAdv ? 'ok' : '') + '<span class="muted small">' + (Math.round(hours * 10) / 10) + ' / ' + nn + ' ч до «' + T.GRADE_LABEL[g + 1] + '»</span></div>'; }
+    else if (g >= 4) h += '<div class="muted small">👑 мастер · ' + (Math.round(hours * 10) / 10) + ' ч</div>';
+    if (!met) h += '<div class="muted small tprereq">рекоменд. сначала: ' + nd.prereq.map(function (pid) { var x = store.treeNode(pid); return x ? x.title : pid; }).join(', ') + '</div>';
+    var b = '<div class="modal-btns">';
+    if (g === 0) b += '<button class="btn done" data-action="node-start" data-id="' + esc(id) + '">🌱 Начать</button>';
+    else if (g < 4) b += '<button class="btn ' + (canAdv ? 'done' : 'ghost') + '" data-action="node-adv" data-id="' + esc(id) + '"' + (canAdv ? '' : ' disabled') + '>→ ' + T.GRADE_LABEL[g + 1] + '</button>';
+    b += '<button class="btn ghost" data-action="node-log" data-id="' + esc(id) + '">+1 ч</button></div><div class="modal-btns">';
+    b += '<button class="btn ghost' + (active ? ' staron' : '') + '" data-action="node-active" data-id="' + esc(id) + '">' + (active ? '★ активный' : '☆ в фокус') + '</button>';
+    if (g > 1) b += '<button class="btn ghost" data-action="node-down" data-id="' + esc(id) + '">↓ понизить</button>';
+    b += '<button class="btn ghost" data-action="modal-close">Закрыть</button></div>';
+    return h + b;
+  }
+
   function renderTree() {
     var T = LH.TREE, html = '';
     var act = store.activeNodes();
@@ -321,15 +390,8 @@ window.LH = window.LH || {};
     html += '<div class="dom-chips">';
     T.domains.forEach(function (d) { var st = store.domainStats(d.id); html += '<button class="domchip' + (d.id === TREE_DOM ? ' on' : '') + '" data-action="tree-dom" data-id="' + d.id + '"><span>' + d.icon + ' ' + esc(d.title) + '</span><span class="dc-p">' + st.pct + '%</span></button>'; });
     html += '</div>';
-    var ns = T.byDomain(TREE_DOM);
-    html += '<div class="roadmap">';
-    for (var tier = 1; tier <= 5; tier++) {
-      var tn = ns.filter(function (x) { return x.tier === tier; });
-      if (!tn.length) continue;
-      html += '<div class="tier-h"><span class="tier-line"></span>T' + tier + ' · ' + T.TIER_LABEL[tier] + '</div>';
-      tn.forEach(function (nd) { html += tnodeCard(nd); });
-    }
-    html += '</div>';
+    html += '<div class="muted small" style="margin:0 4px 6px">Тап по узлу — детали и отметка прогресса. Снизу — сложнее.</div>';
+    html += renderTreeSVG(TREE_DOM);
     return html;
   }
 
@@ -461,6 +523,7 @@ window.LH = window.LH || {};
     // НЕ сбрасываем скролл здесь — иначе отметка задачи внизу списка прыгает наверх.
     // Скролл вверх — только при смене вкладки (см. onClick 'nav').
   }
+  function refreshTree() { render(); if (OPEN_NODE) openModal(nodeFocusBody(OPEN_NODE)); }
 
   /* ---------- события ---------- */
   function onClick(ev) {
@@ -487,7 +550,8 @@ window.LH = window.LH || {};
       case 'task-unlock': store.unlockTask(date, id); render(); break;
 
       case 'tree-dom': TREE_DOM = el.getAttribute('data-id'); render(); view.scrollTop = 0; break;
-      case 'node-start': store.startNode(id); render(); break;
+      case 'node-open': OPEN_NODE = id; openModal(nodeFocusBody(id)); break;
+      case 'node-start': store.startNode(id); refreshTree(); break;
       case 'node-adv': {
         var T = LH.TREE, lvlBefore = store.levelInfo(store.deriveXP().total).level;
         if (store.advanceNode(id)) {
@@ -496,11 +560,11 @@ window.LH = window.LH || {};
           var lvlAfter = store.levelInfo(store.deriveXP().total).level;
           if (lvlAfter > lvlBefore) setTimeout(function () { toast('🎉 Новый уровень — ' + lvlAfter + '!'); }, 800);
         } else toast('Не хватает часов — практикуйся ⏳');
-        render(); break;
+        refreshTree(); break;
       }
-      case 'node-log': store.logNodeHours(id, 1); toast('+1 ч практики'); render(); break;
-      case 'node-active': store.toggleActiveNode(id); render(); break;
-      case 'node-down': store.regressNode(id); render(); break;
+      case 'node-log': store.logNodeHours(id, 1); toast('+1 ч практики'); refreshTree(); break;
+      case 'node-active': store.toggleActiveNode(id); refreshTree(); break;
+      case 'node-down': store.regressNode(id); refreshTree(); break;
       case 'mark': {
         var before = store.levelInfo(store.deriveXP().total).level;
         var status = el.getAttribute('data-status');
@@ -533,8 +597,8 @@ window.LH = window.LH || {};
       case 'act-add': activityEditor(null); break;
       case 'act-del': if (confirm('Удалить активность?')) { store.removeActivity(id); render(); } break;
       case 'act-save': { var obj = readEditor(id); store.upsertActivity(obj); closeModal(); store.generate(date); render(); break; }
-      case 'modal-close': closeModal(); break;
-      case 'modal-bg': if (ev.target.classList.contains('modal-bg')) closeModal(); break;
+      case 'modal-close': OPEN_NODE = null; closeModal(); break;
+      case 'modal-bg': if (ev.target.classList.contains('modal-bg')) { OPEN_NODE = null; closeModal(); } break;
 
       case 'save-settings': {
         var s = store.state();
