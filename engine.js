@@ -53,6 +53,8 @@ window.LH = window.LH || {};
       song: { current: '', startedDate: null, checkpoints: [], history: [] },
       tree: {},          // nodeId: { grade:0-4, baseHours, active, confidence }
       treeSeeded: false,
+      articlesRead: {},  // articleId: dateRead
+      articlesExtra: [], // импортированные статьи (поверх стартовых LH.ARTICLES)
       history: {} // 'YYYY-MM-DD': { budgetMin, items:{id:{status,est,minutes,xp,skill}}, deferred:[ids], note }
     };
   }
@@ -71,6 +73,8 @@ window.LH = window.LH || {};
     if (S.onboarded === undefined) S.onboarded = Object.keys(S.history || {}).length > 0;
     if (!S.tree) S.tree = {};
     if (!S.treeSeeded && window.LH.TREE) { seedTree(); S.treeSeeded = true; }
+    if (!S.articlesRead) S.articlesRead = {};
+    if (!S.articlesExtra) S.articlesExtra = [];
     save();
     return S;
   }
@@ -323,6 +327,7 @@ window.LH = window.LH || {};
       var topicSkill = r.topic === 'Писательство' ? 'writing' : (r.topic === 'Геймдизайн' || r.topic === 'Левелдизайн' ? 'gamedev' : null);
       if (topicSkill) add(topicSkill, Math.round(READING_XP / 2));
     });
+    for (var aid in (S.articlesRead || {})) add('reading', 20);   // +20 за прочитанную статью
     total += treeXP();   // бонусы за градации дерева навыков → общий уровень
     return { total: total, skills: skills };
   }
@@ -428,6 +433,48 @@ window.LH = window.LH || {};
     ['gd.coreloop', 'gd.mechanics', 'wr.scene', 'wr.dialogue', 'ld.blockout'].forEach(function (id) { if (S.tree[id]) S.tree[id].active = true; });
   }
 
+  /* ---------- СТАТЬИ ---------- */
+  function allArticles() { return (window.LH.ARTICLES || []).concat(S.articlesExtra || []); }
+  function articleRead(id) { return !!(S.articlesRead && S.articlesRead[id]); }
+  function markArticle(id) { if (!S.articlesRead) S.articlesRead = {}; if (S.articlesRead[id]) delete S.articlesRead[id]; else S.articlesRead[id] = todayStr(); save(); }
+  function todayFocusDomains() {
+    var t = todayStr(), e = S.history[t], doms = {};
+    if (e) for (var id in e.items) { var a = activity(id); if (a && a.node) doms[a.node.split('.')[0]] = true; }
+    activeNodes().forEach(function (nid) { doms[nid.split('.')[0]] = true; });
+    return doms;
+  }
+  function articleScore(art, focusDoms, activeSet) {
+    var s = 0; (art.topics || []).forEach(function (tp) { if (activeSet[tp]) s += 3; });
+    if (focusDoms[art.domain]) s += 2; if (articleRead(art.id)) s -= 100; return s;
+  }
+  function articlesSorted() {
+    var fd = todayFocusDomains(), act = {}; activeNodes().forEach(function (n) { act[n] = true; });
+    return allArticles().map(function (a) { return { a: a, s: articleScore(a, fd, act) }; })
+      .sort(function (x, y) { return y.s - x.s; }).map(function (o) { return o.a; });
+  }
+  function buildBrief() {
+    var act = activeNodes().map(function (n) { var x = treeNode(n); return x ? x.title : n; });
+    var fd = Object.keys(todayFocusDomains());
+    var known = []; for (var id in S.tree) { if ((S.tree[id].grade || 0) >= 3) { var x = treeNode(id); if (x) known.push(x.title); } }
+    var read = []; allArticles().forEach(function (a) { if (articleRead(a.id)) read.push(a.url); });
+    return { generatedFor: todayStr(), lang: 'ru,en', focusNodes: act, focusDomains: fd, alreadyMastered: known.slice(0, 40), excludeUrls: read, want: '≤10 интересных, НЕ банальных статей/видео под фокус; вернуть как массив JSON в формате articles.js (поля id,title,url,source,lang,domain,topics,difficulty,est,xp,whyNow)' };
+  }
+  function importArticles(text) {
+    var arr; try { arr = JSON.parse(text); } catch (e) { throw new Error('Не похоже на JSON'); }
+    if (!Array.isArray(arr)) throw new Error('Ожидался массив статей [ {…} ]');
+    if (!S.articlesExtra) S.articlesExtra = [];
+    var have = {}; allArticles().forEach(function (a) { have[a.url] = true; });
+    var added = 0, skipped = 0;
+    arr.forEach(function (o) {
+      if (!o || !o.title || !o.url) { skipped++; return; }
+      if (have[o.url]) { skipped++; return; }
+      o.id = o.id || ('imp-' + Object.keys(have).length + '-' + (o.title.length));
+      o.xp = o.xp || 20; o.domain = o.domain || ''; o.topics = o.topics || [];
+      S.articlesExtra.push(o); have[o.url] = true; added++;
+    });
+    save(); return { added: added, skipped: skipped };
+  }
+
   /* ---------- импорт/экспорт/сброс ---------- */
   function exportJSON() { return JSON.stringify(S, null, 2); }
   function importJSON(text) { var obj = JSON.parse(text); if (!obj || !obj.activities) throw new Error('Не похоже на бэкап LifeHelper'); S = obj; save(); }
@@ -461,6 +508,9 @@ window.LH = window.LH || {};
     treeNode: treeNode, nodeGrade: nodeGrade, nodeHours: nodeHours, hoursForGrade: hoursForGrade,
     canAdvance: canAdvance, prereqMet: prereqMet, startNode: startNode, advanceNode: advanceNode,
     regressNode: regressNode, setGrade: setGrade, toggleActiveNode: toggleActiveNode, logNodeHours: logNodeHours,
-    treeXP: treeXP, activeNodes: activeNodes, domainStats: domainStats
+    treeXP: treeXP, activeNodes: activeNodes, domainStats: domainStats,
+    // статьи
+    allArticles: allArticles, articleRead: articleRead, markArticle: markArticle,
+    articlesSorted: articlesSorted, buildBrief: buildBrief, importArticles: importArticles
   };
 })(window.LH);

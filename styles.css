@@ -120,6 +120,13 @@ body{
 .fg.next{opacity:1;border-style:dashed;border-color:var(--acc)}
 .btn.ghost.staron{color:#ffd166;border-color:#5a4a1e}
 
+/* статьи */
+.art-tags{display:flex;gap:6px;margin-bottom:3px;flex-wrap:wrap}
+.art-dom{font-size:11px;font-weight:700;color:#a9c0ff;background:#1a2336;border:1px solid #2c426e;padding:2px 7px;border-radius:8px}
+.art-lang,.art-diff{font-size:11px;color:var(--muted2);border:1px solid var(--line);padding:2px 6px;border-radius:8px}
+.field textarea{background:#0d1016;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font-size:13px;font-family:inherit;resize:vertical;width:100%;box-sizing:border-box}
+.node-hint{color:#8fbf86}
+
 /* item card */
 .item{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .item-main{display:flex;gap:11px;align-items:flex-start;min-width:0;flex:1}

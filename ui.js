@@ -200,6 +200,7 @@ window.LH = window.LH || {};
     var cls = 'card item' + (done ? ' done' : '') + (partial ? ' partial' : '') + (skip ? ' skip' : '');
     // время показываем степпером (для todo-дел с бюджетом); в meta — только каданс, без дублей
     var meta = (a.budget && st !== 'todo' ? store.fmtMin(estPlan) + (reduced ? ' · сокращ.' : '') + ' · ' : '') + cadenceLabel(a);
+    var nodeHint = (a.node && store.treeNode(a.node)) ? '<div class="muted small node-hint">🌳 качает: ' + esc(store.treeNode(a.node).title) + '</div>' : '';
     var timeRow = (a.budget && st === 'todo')
       ? '<div class="time-row"><button class="step sm" data-action="task-time" data-id="' + esc(a.id) + '" data-delta="-15">−</button>' +
         '<span class="time-val">' + store.fmtMin(estPlan) + (locked ? ' 🔒' : '') + (reduced ? ' · сокращ.' : '') + '</span>' +
@@ -224,6 +225,7 @@ window.LH = window.LH || {};
         '<div class="item-body"><div class="item-name">' + esc(a.name) + '</div>' +
         '<div class="muted small">' + esc(meta) + '</div>' +
         (a.note ? '<div class="muted small note">' + esc(a.note) + '</div>' : '') +
+        nodeHint +
         timeRow +
         goalHtml +
         '</div>' +
@@ -397,31 +399,34 @@ window.LH = window.LH || {};
 
   /* ---------- READING ---------- */
   function renderReading() {
-    var r = store.state().reading;
-    var doneN = r.filter(function (x) { return x.done; }).length;
-    var next = store.nextReading();
-    var html = '<div class="section-h flat">Что почитать · ' + doneN + ' / ' + r.length + ' прочитано</div>';
-    if (next) {
-      html += '<div class="card next-read"><div class="muted small">Следующее на очереди</div>' +
-        '<div class="next-title">' + esc(next.topic) + ' · ' + esc(next.title) + '</div>' +
-        '<div class="read-btns"><a class="btn" href="' + store.obsidianURI(next.path) + '">Открыть в Obsidian</a>' +
-        '<button class="btn done" data-action="read" data-idx="' + next.idx + '">Прочитано +15</button></div></div>';
-    } else {
-      html += '<div class="card ok-card">🎉 Очередь пройдена! Попроси меня обновить подборку из vault.</div>';
-    }
-    // по темам
-    var topics = {};
-    r.forEach(function (x, i) { (topics[x.topic] = topics[x.topic] || []).push({ x: x, i: i }); });
-    Object.keys(topics).forEach(function (tp) {
-      html += '<div class="section-h">' + esc(tp) + '</div>';
-      topics[tp].forEach(function (o) {
-        html += '<div class="card item read-item' + (o.x.done ? ' done' : '') + '">' +
-          '<label class="cp grow"><input type="checkbox" data-action="read" data-idx="' + o.i + '"' + (o.x.done ? ' checked' : '') + '>' +
-          '<span><div class="item-name">' + esc(o.x.title) + '</div><div class="muted small">~' + o.x.est + ' мин</div></span></label>' +
-          '<a class="btn small ghost" href="' + store.obsidianURI(o.x.path) + '">Открыть</a></div>';
-      });
+    var arts = store.articlesSorted();
+    var readN = arts.filter(function (a) { return store.articleRead(a.id); }).length;
+    var html = '<div class="section-h flat">Что почитать · ' + readN + ' / ' + arts.length + ' прочитано</div>';
+    html += '<div class="muted small" style="margin:0 4px 8px">Подобрано под твой фокус (дерево + план на сегодня). Прочитал → +20 XP.</div>';
+    html += '<button class="btn add-btn" data-action="brief">🔄 Обновить подборку / импорт</button>';
+    if (!arts.length) html += '<div class="card muted">Пусто. Нажми «Обновить подборку» — соберём бриф.</div>';
+    arts.forEach(function (a) {
+      var read = store.articleRead(a.id);
+      var topics = (a.topics || []).map(function (t) { var x = store.treeNode(t); return x ? x.title : t; }).slice(0, 2).join(' · ');
+      html += '<div class="card item read-item' + (read ? ' done' : '') + '"><div class="item-body" style="flex:1">' +
+        '<div class="art-tags"><span class="art-dom">' + esc(a.source || a.domain || '') + '</span>' + (a.lang ? '<span class="art-lang">' + esc(a.lang.toUpperCase()) + '</span>' : '') + (a.difficulty ? '<span class="art-diff">' + esc(a.difficulty) + '</span>' : '') + '</div>' +
+        '<div class="item-name">' + esc(a.title) + '</div>' +
+        (a.whyNow ? '<div class="muted small note">' + esc(a.whyNow) + '</div>' : '') +
+        (topics ? '<div class="muted small">🌳 ' + esc(topics) + (a.est ? ' · ~' + a.est + ' мин' : '') + '</div>' : '') +
+        '<div class="read-btns"><a class="btn small" href="' + esc(a.url) + '" target="_blank" rel="noopener">Открыть ↗</a>' +
+        '<button class="btn small ' + (read ? 'ghost' : 'done') + '" data-action="art-read" data-id="' + esc(a.id) + '">' + (read ? '✓ прочитано' : 'Прочитал +20') + '</button></div>' +
+        '</div></div>';
     });
     return html;
+  }
+  function briefModal() {
+    var text = JSON.stringify(store.buildBrief(), null, 2);
+    var body = '<h3>Подборка статей</h3>' +
+      '<p class="muted small">Скопируй бриф и пришли мне («обнови статьи по этому брифу») — верну новую подборку. Вставь её ниже → «Импортировать». Позже подключим авто-обновление (GitHub Pages).</p>' +
+      '<label class="field">Бриф для меня<textarea id="brief-text" rows="7" readonly>' + esc(text) + '</textarea></label>' +
+      '<label class="field">Вставь сюда articles.json от меня<textarea id="import-text" rows="5" placeholder="[ { &quot;title&quot;:&quot;…&quot;, &quot;url&quot;:&quot;…&quot; } ]"></textarea></label>' +
+      '<div class="modal-btns"><button class="btn ghost" data-action="modal-close">Закрыть</button><button class="btn done" data-action="art-import">Импортировать</button></div>';
+    openModal(body);
   }
 
   /* ---------- MANAGE / SETTINGS ---------- */
@@ -565,6 +570,15 @@ window.LH = window.LH || {};
       case 'node-log': store.logNodeHours(id, 1); toast('+1 ч практики'); refreshTree(); break;
       case 'node-active': store.toggleActiveNode(id); refreshTree(); break;
       case 'node-down': store.regressNode(id); refreshTree(); break;
+
+      case 'brief': briefModal(); break;
+      case 'art-read': store.markArticle(id); if (store.articleRead(id)) toast('+20 XP · Чтение'); render(); break;
+      case 'art-import': {
+        var txt = ($('#import-text') || {}).value || '';
+        try { var r = store.importArticles(txt); toast('Добавлено: ' + r.added + (r.skipped ? ' · пропущено ' + r.skipped : '')); closeModal(); render(); }
+        catch (e) { alert('Ошибка импорта: ' + e.message); }
+        break;
+      }
       case 'mark': {
         var before = store.levelInfo(store.deriveXP().total).level;
         var status = el.getAttribute('data-status');
