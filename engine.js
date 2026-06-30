@@ -51,6 +51,8 @@ window.LH = window.LH || {};
       skillsMeta: JSON.parse(JSON.stringify(LH.DEFAULTS.skills)),
       reading: LH.DEFAULTS.reading.map(function (r) { return Object.assign({ done: false, doneDate: null }, r); }),
       song: { current: '', startedDate: null, checkpoints: [], history: [] },
+      tree: {},          // nodeId: { grade:0-4, baseHours, active, confidence }
+      treeSeeded: false,
       history: {} // 'YYYY-MM-DD': { budgetMin, items:{id:{status,est,minutes,xp,skill}}, deferred:[ids], note }
     };
   }
@@ -67,6 +69,8 @@ window.LH = window.LH || {};
     if (S.settings.defaultBudgetMin == null) S.settings.defaultBudgetMin = 330;
     if (S.settings.vaultName == null) S.settings.vaultName = 'Obsidian Vault';
     if (S.onboarded === undefined) S.onboarded = Object.keys(S.history || {}).length > 0;
+    if (!S.tree) S.tree = {};
+    if (!S.treeSeeded && window.LH.TREE) { seedTree(); S.treeSeeded = true; }
     save();
     return S;
   }
@@ -319,7 +323,7 @@ window.LH = window.LH || {};
       var topicSkill = r.topic === 'Писательство' ? 'writing' : (r.topic === 'Геймдизайн' || r.topic === 'Левелдизайн' ? 'gamedev' : null);
       if (topicSkill) add(topicSkill, Math.round(READING_XP / 2));
     });
-    (S.song.history || []).forEach(function () { add('synth', 60); }); // бонус за добитую песню
+    total += treeXP();   // бонусы за градации дерева навыков → общий уровень
     return { total: total, skills: skills };
   }
 
@@ -383,6 +387,47 @@ window.LH = window.LH || {};
   function removeActivity(id) { S.activities = S.activities.filter(function (a) { return a.id !== id; }); save(); }
   function toggleActivity(id) { var a = activity(id); if (a) { a.active = a.active === false; save(); } }
 
+  /* ---------- ДЕРЕВО НАВЫКОВ ---------- */
+  function TR() { return window.LH.TREE; }
+  function treeNode(id) { return TR() ? TR().node(id) : null; }
+  function nodeGrade(id) { return (S.tree[id] && S.tree[id].grade) || 0; }
+  // часы из узла = ручная база (сид/лог) + выведенные из истории дел, привязанных к узлу (без двойного счёта при переотметках)
+  function taskHoursForNode(id) {
+    var m = 0;
+    for (var d in S.history) { var items = S.history[d].items; for (var iid in items) { var a = activity(iid); if (a && a.node === id && isActed(items[iid].status)) m += (items[iid].minutes || 0); } }
+    return m / 60;
+  }
+  function nodeHours(id) { return ((S.tree[id] && S.tree[id].baseHours) || 0) + taskHoursForNode(id); }
+  function hoursForGrade(node, grade) { var b = (TR().BANDS[node.size] || TR().BANDS.M); return b[Math.max(0, Math.min(3, grade - 1))]; }
+  function canAdvance(id) { var nd = treeNode(id); if (!nd) return false; var g = nodeGrade(id); if (g >= 4) return false; if (g < 1) return true; return nodeHours(id) >= hoursForGrade(nd, g + 1); }
+  function prereqMet(id) { var nd = treeNode(id); if (!nd) return true; return (nd.prereq || []).every(function (p) { return nodeGrade(p) >= 2; }); }
+  function ensureProg(id) { if (!S.tree[id]) S.tree[id] = { grade: 0, baseHours: 0 }; return S.tree[id]; }
+  function startNode(id) { var p = ensureProg(id); if (p.grade < 1) p.grade = 1; p.active = true; save(); }
+  function advanceNode(id) { var nd = treeNode(id); if (!nd) return false; var g = nodeGrade(id); if (g >= 1 && !canAdvance(id)) return false; if (g >= 4) return false; ensureProg(id).grade = g + 1; ensureProg(id).active = true; save(); return true; }
+  function regressNode(id) { var p = ensureProg(id); p.grade = Math.max(0, p.grade - 1); save(); }
+  function setGrade(id, grade) { var p = ensureProg(id); p.grade = Math.max(0, Math.min(4, grade)); if (p.grade >= 1) p.active = true; save(); }
+  function toggleActiveNode(id) { var p = ensureProg(id); p.active = !p.active; if (p.active && p.grade < 1) p.grade = 1; save(); }
+  function logNodeHours(id, h) { var p = ensureProg(id); p.baseHours = (p.baseHours || 0) + (h || 0); if (p.grade < 1) p.grade = 1; save(); }
+  function treeXP() { var x = 0; for (var id in S.tree) { var g = S.tree[id].grade || 0; for (var gr = 2; gr <= g; gr++) x += (TR().GRADE_BONUS[gr] || 0); } return x; }
+  function activeNodes() { var r = []; for (var id in S.tree) { if (S.tree[id].active && nodeGrade(id) < 4 && treeNode(id)) r.push(id); } return r; }
+  function domainStats(domId) {
+    var ns = TR().byDomain(domId), got = 0, tot = ns.length * 4;
+    ns.forEach(function (nd) { got += nodeGrade(nd.id); });
+    return { nodes: ns.length, grades: got, max: tot, pct: tot ? Math.round(100 * got / tot) : 0 };
+  }
+  function seedTree() {
+    function set(id, grade) { var nd = TR().node(id); if (!nd) return; S.tree[id] = { grade: grade, baseHours: grade >= 2 ? hoursForGrade(nd, grade) : 0, active: false, confidence: 'low' }; }
+    ['gd.what', 'gd.magic', 'gd.concept', 'gd.elements', 'gd.coreloop', 'gd.mechanics', 'gd.balance', 'gd.genres', 'gd.prisms'].forEach(function (id) { set(id, 2); });
+    ['wr.story', 'wr.premise', 'wr.incite', 'wr.structure', 'wr.act', 'wr.scene', 'wr.dialogue', 'wr.char'].forEach(function (id) { set(id, 2); });
+    ['wr.designprin', 'wr.22steps', 'wr.worldbuilding', 'wr.symbolweb'].forEach(function (id) { set(id, 1); });
+    ['ld.fundamentals', 'ld.anatomy', 'ld.vislang', 'ld.prepro', 'ld.blockout', 'ld.scale', 'ld.wayfinding'].forEach(function (id) { set(id, 2); });
+    ['ld.combat', 'ld.mp', 'ld.horror'].forEach(function (id) { set(id, 1); });
+    set('kb.posture', 2); set('kb.notes', 2); set('kb.chords', 2); set('kb.rhythm', 1); set('kb.intervals', 1);
+    set('eng.grammar', 3); set('eng.vocab', 3); set('eng.listening', 2); set('eng.speaking', 2); set('eng.reading', 2); set('eng.pronunciation', 1); set('eng.writing', 1);
+    set('bl.ui', 1); set('bl.modeling', 1);
+    ['gd.coreloop', 'gd.mechanics', 'wr.scene', 'wr.dialogue', 'ld.blockout'].forEach(function (id) { if (S.tree[id]) S.tree[id].active = true; });
+  }
+
   /* ---------- импорт/экспорт/сброс ---------- */
   function exportJSON() { return JSON.stringify(S, null, 2); }
   function importJSON(text) { var obj = JSON.parse(text); if (!obj || !obj.activities) throw new Error('Не похоже на бэкап LifeHelper'); S = obj; save(); }
@@ -411,6 +456,11 @@ window.LH = window.LH || {};
     startSong: startSong, toggleCheckpoint: toggleCheckpoint, finishSong: finishSong,
     upsertActivity: upsertActivity, removeActivity: removeActivity, toggleActivity: toggleActivity,
     exportJSON: exportJSON, importJSON: importJSON, reset: reset, fmtMin: fmtMin,
-    PRIORITY_RANK: PRIORITY_RANK
+    PRIORITY_RANK: PRIORITY_RANK,
+    // дерево навыков
+    treeNode: treeNode, nodeGrade: nodeGrade, nodeHours: nodeHours, hoursForGrade: hoursForGrade,
+    canAdvance: canAdvance, prereqMet: prereqMet, startNode: startNode, advanceNode: advanceNode,
+    regressNode: regressNode, setGrade: setGrade, toggleActiveNode: toggleActiveNode, logNodeHours: logNodeHours,
+    treeXP: treeXP, activeNodes: activeNodes, domainStats: domainStats
   };
 })(window.LH);

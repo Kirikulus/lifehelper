@@ -4,6 +4,7 @@ window.LH = window.LH || {};
   'use strict';
   var store = LH.store;
   var TAB = 'today';
+  var TREE_DOM = 'gd';
   var app, view;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -284,6 +285,54 @@ window.LH = window.LH || {};
     return html;
   }
 
+  /* ---------- TREE (дерево навыков) ---------- */
+  function tnodeCard(nd) {
+    var T = LH.TREE, g = store.nodeGrade(nd.id), hours = store.nodeHours(nd.id);
+    var met = store.prereqMet(nd.id), canAdv = store.canAdvance(nd.id);
+    var p = store.state().tree[nd.id], active = !!(p && p.active);
+    var dots = '';
+    for (var gi = 1; gi <= 4; gi++) {
+      var cls = gi <= g ? 'on' : (gi === g + 1 && (g < 1 || canAdv) ? 'next' : '');
+      dots += '<span class="tg ' + cls + '" title="' + T.GRADE_LABEL[gi] + '">' + T.GRADE_ICON[gi] + '</span>';
+    }
+    var prog;
+    if (g >= 1 && g < 4) {
+      var need = store.hoursForGrade(nd, g + 1), pct = need ? 100 * hours / need : 0;
+      prog = '<div class="tprog">' + bar(Math.min(100, pct), canAdv ? 'ok' : '') + '<span class="muted small">' + (Math.round(hours * 10) / 10) + ' / ' + need + ' ч до «' + T.GRADE_LABEL[g + 1] + '»</span></div>';
+    } else if (g >= 4) prog = '<div class="muted small">👑 мастер · ' + (Math.round(hours * 10) / 10) + ' ч</div>';
+    else prog = '<div class="muted small">не начато · размер ' + nd.size + '</div>';
+    var btns = '';
+    if (g === 0) btns += '<button class="btn small done" data-action="node-start" data-id="' + esc(nd.id) + '">Начать</button>';
+    else if (g < 4) btns += '<button class="btn small ' + (canAdv ? 'done' : 'ghost') + '" data-action="node-adv" data-id="' + esc(nd.id) + '"' + (canAdv ? '' : ' disabled') + '>→ ' + T.GRADE_LABEL[g + 1] + '</button>';
+    if (g >= 1) btns += '<button class="btn small ghost" data-action="node-log" data-id="' + esc(nd.id) + '" title="+1 час практики">+1ч</button>';
+    btns += '<button class="btn small ghost' + (active ? ' staron' : '') + '" data-action="node-active" data-id="' + esc(nd.id) + '" title="Активный навык">' + (active ? '★' : '☆') + '</button>';
+    if (g > 1) btns += '<button class="btn small ghost" data-action="node-down" data-id="' + esc(nd.id) + '" title="Понизить">↓</button>';
+    var hint = met ? '' : '<div class="muted small tprereq">рекоменд. сначала: ' + nd.prereq.map(function (pid) { var x = store.treeNode(pid); return x ? x.title : pid; }).join(', ') + '</div>';
+    return '<div class="tnode g' + g + (active ? ' active' : '') + '">' +
+      '<div class="tnode-top"><span class="tnode-title">' + esc(nd.title) + '</span><span class="tnode-dots">' + dots + '</span></div>' +
+      prog + hint + '<div class="tnode-btns">' + btns + '</div></div>';
+  }
+  function renderTree() {
+    var T = LH.TREE, html = '';
+    var act = store.activeNodes();
+    html += '<div class="section-h flat">Сейчас качаешь</div>';
+    if (act.length) { html += '<div class="active-chips">'; act.forEach(function (id) { var nd = store.treeNode(id); if (nd) html += '<span class="achip">' + T.GRADE_ICON[store.nodeGrade(id)] + ' ' + esc(nd.title) + '</span>'; }); html += '</div>'; }
+    else html += '<div class="muted small" style="margin:0 4px 10px">Отметь узлы звёздочкой ★ — это твой фокус месяца.</div>';
+    html += '<div class="dom-chips">';
+    T.domains.forEach(function (d) { var st = store.domainStats(d.id); html += '<button class="domchip' + (d.id === TREE_DOM ? ' on' : '') + '" data-action="tree-dom" data-id="' + d.id + '"><span>' + d.icon + ' ' + esc(d.title) + '</span><span class="dc-p">' + st.pct + '%</span></button>'; });
+    html += '</div>';
+    var ns = T.byDomain(TREE_DOM);
+    html += '<div class="roadmap">';
+    for (var tier = 1; tier <= 5; tier++) {
+      var tn = ns.filter(function (x) { return x.tier === tier; });
+      if (!tn.length) continue;
+      html += '<div class="tier-h"><span class="tier-line"></span>T' + tier + ' · ' + T.TIER_LABEL[tier] + '</div>';
+      tn.forEach(function (nd) { html += tnodeCard(nd); });
+    }
+    html += '</div>';
+    return html;
+  }
+
   /* ---------- READING ---------- */
   function renderReading() {
     var r = store.state().reading;
@@ -397,7 +446,7 @@ window.LH = window.LH || {};
 
   /* ---------- NAV ---------- */
   function renderNav() {
-    var tabs = [['today', '📋', 'Сегодня'], ['progress', '📈', 'Прогресс'], ['reading', '📚', 'Чтение'], ['manage', '⚙️', 'Настройка']];
+    var tabs = [['today', '📋', 'Сегодня'], ['tree', '🌳', 'Дерево'], ['progress', '📈', 'Прогресс'], ['reading', '📚', 'Чтение'], ['manage', '⚙️', 'Настройка']];
     return tabs.map(function (t) {
       return '<button class="nav-btn' + (TAB === t[0] ? ' active' : '') + '" data-action="nav" data-tab="' + t[0] + '"><span class="nav-ic">' + t[1] + '</span><span>' + t[2] + '</span></button>';
     }).join('');
@@ -406,7 +455,7 @@ window.LH = window.LH || {};
   /* ---------- RENDER ---------- */
   function render() {
     $('#topbar').innerHTML = (TAB === 'manage' || TAB === 'reading') ? '' : renderTop();
-    var body = TAB === 'today' ? renderToday() : TAB === 'progress' ? renderProgress() : TAB === 'reading' ? renderReading() : renderManage();
+    var body = TAB === 'today' ? renderToday() : TAB === 'tree' ? renderTree() : TAB === 'progress' ? renderProgress() : TAB === 'reading' ? renderReading() : renderManage();
     view.innerHTML = body;
     $('#nav').innerHTML = renderNav();
     // НЕ сбрасываем скролл здесь — иначе отметка задачи внизу списка прыгает наверх.
@@ -436,6 +485,22 @@ window.LH = window.LH || {};
         render(); break;
       }
       case 'task-unlock': store.unlockTask(date, id); render(); break;
+
+      case 'tree-dom': TREE_DOM = el.getAttribute('data-id'); render(); view.scrollTop = 0; break;
+      case 'node-start': store.startNode(id); render(); break;
+      case 'node-adv': {
+        var T = LH.TREE, lvlBefore = store.levelInfo(store.deriveXP().total).level;
+        if (store.advanceNode(id)) {
+          var ng = store.nodeGrade(id);
+          toast(T.GRADE_ICON[ng] + ' ' + T.GRADE_LABEL[ng] + ' · +' + (T.GRADE_BONUS[ng] || 0) + ' XP');
+          var lvlAfter = store.levelInfo(store.deriveXP().total).level;
+          if (lvlAfter > lvlBefore) setTimeout(function () { toast('🎉 Новый уровень — ' + lvlAfter + '!'); }, 800);
+        } else toast('Не хватает часов — практикуйся ⏳');
+        render(); break;
+      }
+      case 'node-log': store.logNodeHours(id, 1); toast('+1 ч практики'); render(); break;
+      case 'node-active': store.toggleActiveNode(id); render(); break;
+      case 'node-down': store.regressNode(id); render(); break;
       case 'mark': {
         var before = store.levelInfo(store.deriveXP().total).level;
         var status = el.getAttribute('data-status');

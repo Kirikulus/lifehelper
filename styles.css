@@ -80,6 +80,30 @@ body{
 .step.sm{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:18px;font-weight:700;cursor:pointer;display:grid;place-items:center;padding:0;flex:0 0 auto}
 .step.sm:active{transform:scale(.94)}
 
+/* ===== дерево навыков ===== */
+.active-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 2px 10px}
+.achip{background:#1a2742;border:1px solid #2c426e;color:#bcd0ff;border-radius:10px;padding:5px 9px;font-size:12px;font-weight:600}
+.dom-chips{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch}
+.domchip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 11px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer}
+.domchip.on{border-color:var(--acc);background:#1a2236}
+.domchip .dc-p{font-size:11px;color:var(--muted2)}
+.roadmap{position:relative;padding-left:6px}
+.tier-h{display:flex;align-items:center;gap:8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted2);font-weight:700;margin:16px 2px 8px}
+.tier-h .tier-line{flex:1;height:1px;background:var(--line)}
+.tnode{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:9px}
+.tnode.g2{border-left-color:#6c8cff}.tnode.g3{border-left-color:#3ecf8e}.tnode.g4{border-left-color:#ffc25a}
+.tnode.active{box-shadow:0 0 0 1px var(--acc) inset}
+.tnode-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tnode-title{font-weight:650;font-size:14px}
+.tnode-dots{display:flex;gap:3px;flex:0 0 auto}
+.tg{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:#0d1016;border:1px solid var(--line);filter:grayscale(1);opacity:.45}
+.tg.on{filter:none;opacity:1;background:#15243a;border-color:#2c426e}
+.tg.next{filter:none;opacity:.9;border-color:var(--acc);border-style:dashed}
+.tprog{margin:8px 0 4px;display:flex;flex-direction:column;gap:3px}
+.tprereq{color:#d8a24a;margin-top:4px}
+.tnode-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.btn.small.staron{color:#ffd166;border-color:#5a4a1e}
+
 /* item card */
 .item{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .item-main{display:flex;gap:11px;align-items:flex-start;min-width:0;flex:1}

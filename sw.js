@@ -1,8 +1,8 @@
 /* LifeHelper service worker — офлайн-кэш оболочки.
    Бамп CACHE при изменении файлов, чтобы обновление подхватилось. */
-var CACHE = 'lifehelper-v4';
+var CACHE = 'lifehelper-v5';
 var ASSETS = [
-  '.', 'index.html', 'styles.css', 'data.js', 'engine.js', 'ui.js',
+  '.', 'index.html', 'styles.css', 'data.js', 'tree.js', 'engine.js', 'ui.js',
   'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
