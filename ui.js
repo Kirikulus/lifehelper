@@ -121,6 +121,7 @@ window.LH = window.LH || {};
 
     var s = store.state().settings;
     var remNow = store.minutesUntilDayEnd();
+    var reserve = budget - plannedMin;
     var busyH = Math.round((e.busyMin || 0) / 60 * 10) / 10;
     var modeHint = e.budgetMode === 'auto' ? 'подстроено под остаток дня' : 'задано вручную';
 
@@ -131,8 +132,12 @@ window.LH = window.LH || {};
 
     // бюджет с учётом времени суток
     html += '<div class="card budget">' +
-      '<div class="budget-top"><span>⏳ Свободно сегодня</span><b>' + store.fmtMin(budget) + '</b></div>' +
-      '<div class="muted small">Сейчас ' + store.fmtClock() + ' · до конца дня (' + endLabel(s.dayEndHour) + ') ~' + store.fmtMin(remNow) + ' · ' + modeHint + '</div>' +
+      '<div class="cap-strip">' +
+        '<div class="cap"><b>' + store.fmtMin(budget) + '</b><span>свободно</span></div>' +
+        '<div class="cap"><b>' + store.fmtMin(plannedMin) + '</b><span>расписано</span></div>' +
+        '<div class="cap' + (reserve < 0 ? ' over' : '') + '"><b>' + store.fmtMin(Math.abs(reserve)) + '</b><span>' + (reserve < 0 ? 'перебор' : 'резерв') + '</span></div>' +
+      '</div>' +
+      '<div class="muted small cap-sub">Сейчас ' + store.fmtClock() + ' · до ' + endLabel(s.dayEndHour) + ' ~' + store.fmtMin(remNow) + ' · ' + modeHint + '</div>' +
       '<div class="busy-row"><span class="busy-label">Буду занят сегодня</span>' +
         '<div class="stepper">' +
           '<button class="step" data-action="busy-step" data-delta="-0.5">−</button>' +
@@ -148,7 +153,6 @@ window.LH = window.LH || {};
         '<button class="chip" data-action="budget-adj" data-delta="30">+30м</button>' +
         '<button class="chip ghost" data-action="regen">↻ Пересобрать</button>' +
       '</div>' +
-      '<div class="muted small">Запланировано ~' + store.fmtMin(plannedMin) + ' · сделано ' + store.fmtMin(usedMin) + '. Уменьшаешь время — день пересобирается, обязательное остаётся.</div>' +
     '</div>';
 
     // обязательное/фон
@@ -174,9 +178,6 @@ window.LH = window.LH || {};
       });
     }
 
-    // песня недели
-    html += songCard();
-
     return html;
   }
 
@@ -193,8 +194,17 @@ window.LH = window.LH || {};
       goalHtml = '<div class="goal">' + bar(pct, pct >= 100 ? 'ok' : '') + '<span class="muted small">' + have + ' / ' + goal.need + ' ' + goal.unit + ' за неделю</span></div>';
     }
     var done = st === 'done', partial = st === 'partial', skip = st === 'skip';
+    var locked = !!(it && it.locked);
     var cls = 'card item' + (done ? ' done' : '') + (partial ? ' partial' : '') + (skip ? ' skip' : '');
-    var meta = (a.budget ? store.fmtMin(estPlan) + (reduced ? ' · сокращ.' : '') + ' · ' : '') + cadenceLabel(a);
+    // время показываем степпером (для todo-дел с бюджетом); в meta — только каданс, без дублей
+    var meta = (a.budget && st !== 'todo' ? store.fmtMin(estPlan) + (reduced ? ' · сокращ.' : '') + ' · ' : '') + cadenceLabel(a);
+    var timeRow = (a.budget && st === 'todo')
+      ? '<div class="time-row"><button class="step sm" data-action="task-time" data-id="' + esc(a.id) + '" data-delta="-15">−</button>' +
+        '<span class="time-val">' + store.fmtMin(estPlan) + (locked ? ' 🔒' : '') + (reduced ? ' · сокращ.' : '') + '</span>' +
+        '<button class="step sm" data-action="task-time" data-id="' + esc(a.id) + '" data-delta="15">+</button>' +
+        (locked ? '<button class="btn small ghost" data-action="task-unlock" data-id="' + esc(a.id) + '" title="Сбросить">авто</button>' : '') +
+        '</div>'
+      : '';
     var actions;
     if (st === 'todo') {
       actions = '<div class="item-actions">' +
@@ -212,6 +222,7 @@ window.LH = window.LH || {};
         '<div class="item-body"><div class="item-name">' + esc(a.name) + '</div>' +
         '<div class="muted small">' + esc(meta) + '</div>' +
         (a.note ? '<div class="muted small note">' + esc(a.note) + '</div>' : '') +
+        timeRow +
         goalHtml +
         '</div>' +
       '</div>' + actions +
@@ -418,6 +429,13 @@ window.LH = window.LH || {};
         store.setBusyHours(date, Math.max(0, cur + parseFloat(el.getAttribute('data-delta')))); render(); break;
       }
       case 'regen': store.generate(date); render(); break;
+      case 'task-time': {
+        var cur = store.dayEntry(date, true).items[id];
+        var base = cur && cur.est != null ? cur.est : (store.activity(id) ? store.activity(id).est : 0);
+        store.setTaskTime(date, id, base + parseInt(el.getAttribute('data-delta'), 10));
+        render(); break;
+      }
+      case 'task-unlock': store.unlockTask(date, id); render(); break;
       case 'mark': {
         var before = store.levelInfo(store.deriveXP().total).level;
         var status = el.getAttribute('data-status');
@@ -444,15 +462,6 @@ window.LH = window.LH || {};
         if (store.state().reading[idx].done) toast('+15 XP · Чтение');
         render(); break;
       }
-      case 'song-start': {
-        var cur = store.state().song;
-        if (cur.current && cur.checkpoints.some(function (c) { return c.done; }) && !confirm('Песня «' + cur.current + '» ещё в работе. Заменить её?')) break;
-        var name = prompt('Какую песню разбираешь на этой неделе?');
-        if (name) { store.startSong(name.trim()); render(); }
-        break;
-      }
-      case 'cp': store.toggleCheckpoint(parseInt(el.getAttribute('data-i'), 10)); render(); break;
-      case 'song-done': store.finishSong(true); toast('🏆 Песня готова! +60 XP'); render(); break;
 
       case 'act-toggle': store.toggleActivity(id); render(); break;
       case 'act-edit': activityEditor(store.activity(id)); break;

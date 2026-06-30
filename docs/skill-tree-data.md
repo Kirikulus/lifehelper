@@ -1,54 +1,95 @@
-# Дерево навыков — полная таксономия узлов (рабочий источник для Фазы 2)
+# Дерево навыков — таксономия по СЛОЖНОСТИ (проверено Codex)
 
-Размер: **S/M/L/XL** (задаёт часы тиров — см. [PLAN.md](PLAN.md) §1.2). `←` = жёсткий prereq, `~` = мягкий supports.
-Узлы — это компетенции, не отдельные заметки. Сид; правится при сборке.
-**По итогу 2-го совещания:** prereq делаем почти везде МЯГКИМИ (`~`); жёсткий `←` — только где реально нельзя без предыдущего. Ниже спорные цепочки уже смягчены.
+Формат как в роадмапе пользователя: **простое вверху → сложное внизу**, тиры-секции T1→T5 (T5 = самое сложное/мастерство/артефакт, в самом конце). Узлы — реальные стандартные темы.
+Размер **S/M/L/XL** = часы тиров (PLAN §1.2). `←` жёсткий prereq (редко), `~` мягкий supports.
+Прошло проверку Codex на: реальность тем · порядок по сложности · отсутствие дублей · полноту (добавлены пропущенные основы).
 
-## Геймдизайн (gd)
-**Основы:** what(S) · idea(S)←what · elements(S)←what · **core-loop(M)**←elements · experience(M)←what · motivation(M)←experience ~psy.kahneman
-**Механики:** mech.elements(M)←core-loop · mech.economy(L)~mech.elements · mech.systems(L)~mech.economy · **mech.quests(L)**~mech.systems ~ai.bt  (цепочка смягчена — не линейная тюрьма)
-**Баланс:** bal.fairness(S)←core-loop · bal.difficulty(M)←fairness · bal.choice(M)←difficulty · bal.skillchance(S)←difficulty ~math.prob · bal.tuning(L)←choice
-**Опыт/призмы:** prisms(M)←experience · theme(M)←experience
-**Теория/культура:** magic(S)←what · paidia(S)←magic · genres(S) · horror(M)←genres ~psy.neuro
-**Артефакт:** gd.feature(L)←mech.elements,bal.choice,prisms (фича от идеи до мини-дока) → ~doc.feature
+═══════════════════════════════════════════
+## ГЕЙМДИЗАЙН (gd)
+**T1 Старт:** what — что такое ГД и опыт игрока (S) · magic — магический круг (S) · concept — концепт игры и пиллары (S)
+**T2 База:** elements — формальные элементы игры (S) · mechanics — механики (пространство·объекты·действия·правила·навык·шанс) (M) · coreloop — кор-цикл (M) · genres — жанры и их конвенции (S)
+**T3 Глубже:** balance — типы баланса (M) · prisms — призмы Шелла (метод анализа) (M) · motivation — мотивация игрока (M)~psy.sdt · theme — единая тема/резонанс (M) · feedback — петли обратной связи (M) · riskreward — риск/награда (M) · onboarding — онбординг и туториалы (M)
+**T4 Продвинутое:** economy — игровая экономика и ресурсы (L) · progression — кривые прогрессии и награды (L) · horror — ужас как дизайн опыта (L)~psy.fear · prototyping — прототипирование (M) · playtesting — плейтест и итерации (M)
+**T5 Мастерство/артефакт:** systems — системный дизайн/эмерджентность (XL) · tuning — балансировка чисел (таблицы/симуляция) (L) · quests — процедурная/динамическая квест-система (L) · feature — АРТЕФАКТ: фича от идеи до мини-GDD (L)
 
-## Писательство (wr)
-**История (Макки):** incite(M) · values(M)←incite · structure(M)←values · oblig-scene(M)←structure
-**Анатомия (Труби):** premise(S) · 7steps(M)←premise · design-principle(L)←7steps · 22steps(L)←7steps · world+web(L)←design-principle
-**Структура:** act(M)←structure · progression(M)←act · subplot(M)←act
-**Сцена/диалог:** scene(M)←structure · subtext(M)←scene · dialogue(M)←subtext
-**Персонаж:** char(M)←premise · archetypes(M)←char · want-gap(M)←char
-**Конфликт/композиция/жанр:** conflict(M)←values · composition(M)←structure · genre(M)←structure · analysis(S)~scene
-**Артефакт:** wr.script(L)←act,scene,dialogue,char (написать короткий сценарий/сцену)
+═══════════════════════════════════════════
+## ПИСАТЕЛЬСТВО (wr)
+**T1:** story — что такое история (событие·ценность) (S) · premise — замысел/предпосылка (S) · incite — побуждающее происшествие (M)
+**T2:** structure — структура истории (3 акта) (M) · act — структура акта (M) · scene — сцена и поворотный пункт (M) · dialogue — основы диалога (M) · analysis — разбор чужих работ (S)
+**T3:** char — многомерность персонажа (M) · wantneed — желание/потребность/брешь/рана (M) · conflict — закон конфликта и антагонизм (M) · subtext — текст и подтекст (M) · pov — точка зрения и голос (M) · exposition — экспозиция (M)
+**T4:** 7steps — семь ключевых этапов (Труби) (M) · progression — прогрессия усложнений (M) · subplot — подсюжеты (M) · archetypes — архетипы/система действ. лиц (M) · composition — композиция (ритм·темп·единство) (M) · genre — конвенции жанров (M) · theme — тема (M) · craftscene — АРТЕФАКТ: короткая сцена (M)
+**T5:** designprin — конструирующий принцип (L) · 22steps — 22 шага сюжета (L) · worldbuilding — мир истории (L) · symbolweb — сеть символов (L) · obligscene — обязательная сцена/кризис (M) · style — стиль прозы (M) · revision — ревизия/редактура (M) · draft — АРТЕФАКТ: полный черновик рассказа/сценария + правки (XL)
 
-## Левелдизайн (ld)
-**Процесс:** start(S) · prepro(M)←start · blockout(M)←prepro · production(L)←blockout
-**Пространство:** anatomy(M)←start · scale(M)←anatomy · standards(M)←scale · mech-space(L)←standards ~gd.core-loop
-**Навигация:** vis-lang(M)←anatomy · navigation(M)←vis-lang · flow(M)←navigation
-**Атмосфера/нарратив:** atmo(M)←anatomy · perception(M)←atmo · env-story(M)←atmo ~wr.structure · horror(L)←perception ~psy.neuro
-**Бой:** combat(L)←flow · mp(L)←combat
-**Идея:** wow(M)←atmo
-**Артефакт:** ld.level(XL)←blockout,flow,atmo (собрать играбельный уровень)
+═══════════════════════════════════════════
+## ЛЕВЕЛДИЗАЙН (ld)
+**T1:** fundamentals — основы и пайплайн LD (S) · anatomy — анатомия игрового пространства (M) · vislang — визуальный язык (M)
+**T2:** prepro — препродакшн уровня (M) · metrics — метрики и стандарты мира (M) · blockout — блокаут/greybox (M) · scale — масштаб и пропорции (M) · wayfinding — навигация/сигнпостинг (M)
+**T3:** flow — организация движения и флоу (M) · criticalpath — критический путь (M) · sightlines — линии видимости и ориентиры (M) · explore — поощрение исследования (M) · atmo — атмосфера и достоверность (M) · readability — читаемость и доступность (M)
+**T4:** perception — психология восприятия (свет/цвет) (L) · envstory — сюжет через окружение (M)~wr.structure · setpieces — постановочные моменты и пейсинг (M) · mechspace — среда под механики (L)~gd.coreloop · encounter — дизайн столкновений (L)
+**T5:** combat — боевой опыт (укрытия·фокус·постановка) (L) · mp — мультиплеерные планировки и баланс (L) · horror — психология ужаса в LD (L)~psy.fear · playtesting — плейтест/валидация greybox/итерации (M) · production — продакшн: прототип→финал (L) · level — АРТЕФАКТ: играбельный уровень (XL)
 
-## ИИ в играх (ai)
-fsm(S) · bt(M)~fsm · goap(L)~bt · utility(L)~bt · path(M) [независим] · steering(M)~path · perception(M)~bt · director(L)~utility ~ld.horror · жанровые: shooters(L)/platformers(L)/rpg(L)~соотв. базы
-(правка: FSM не блокирует GOAP/Utility; Pathfinding независим)
+═══════════════════════════════════════════
+## ИИ В ИГРАХ (ai)
+**T1:** fsm — конечные автоматы (S)
+**T2:** bt — поведенческие деревья (M)~fsm · navmesh — навмеш и следование пути (M) · pathfind — pathfinding (A*) (M)
+**T3:** steering — steering-поведения (M)~pathfind · sensing — сенсоры (линия видимости/слух) (M) · blackboard — blackboard-архитектура (M)~bt
+**T4:** utility — utility AI (L)~bt · goap — GOAP (L)~bt · htn — HTN-планирование (L)~bt · influence — карты влияния (L)
+**T5:** tactical — тактический/squad AI (L) · director — AI Director / драм-менеджер (L)~utility · stalker — преследователь в хорроре (L)~ld.horror · animint — интеграция с анимацией (M)
 
-## Разработка/Unity (dev)
-unity-basics(M) · opt-2d(M)←unity-basics · opt-3d(M)←unity-basics · procedural(L)←opt-3d · worlds(L)←procedural · netcode(L)←unity-basics
+═══════════════════════════════════════════
+## РАЗРАБОТКА / UNITY (dev)
+**T1:** unity — редактор Unity (сцена·GameObject·компоненты) (M) · csharp — основы C# (M)
+**T2:** mono — жизненный цикл MonoBehaviour (M)~csharp · prefabs — префабы (M) · input — система ввода (M) · physics — физика и коллизии (M)
+**T3:** coroutines — корутины и события (M) · so — ScriptableObjects (M) · ui — UI/UX в Unity (M) · scenes — управление сценами (S) · animation — анимация (M)
+**T4:** debug — отладка и профайлинг (M) · opt2d — оптимизация 2D (M)~debug · opt3d — оптимизация 3D (L)~debug · builds — сборки и контроль версий (S)
+**T5:** procedural — процедурная генерация (L) · worlds — большие миры и стриминг (L)~procedural · netcode — сетевой код/мультиплеер (XL)~csharp
 
-## Документация игр (doc)
-pitch(S) · vision(M)←pitch · gdd(L)←vision ~gd.feature · feature(M)←vision · tdd(L)←gdd ~dev.unity-basics · narrative(M)~wr.world+web · marketing(M) · postmortem(S)
+═══════════════════════════════════════════
+## ДОКУМЕНТАЦИЯ ИГР (doc)
+**T1:** pitch — питч/one-liner (S) · deck — питч-дек (S)
+**T2:** onepager — one-pager (M) · vision — вижн и пиллары (M) · mechspec — спека механики (M)
+**T3:** feature — детальный фич-док (M) · ldd — документ уровня (M) · narrative — нарративная библия (M)~wr.worldbuilding
+**T4:** gdd — GDD (L)~gd.feature · tdd — технический дизайн-док (L)~dev.unity · roadmap — роадмап/бэклог/критерии приёмки (M)
+**T5 (жизненный цикл):** marketing — маркетинг-материалы (M) · changelog — чейнджлог (S) · postmortem — постмортем (пострелиз) (S)
 
-## Опорные — Математика + Психология/когнитивистика (math, psy)
-(домен переименован с «Психиатрия» → «Психология/когнитивистика»)
-math.sets(S) · math.prob(M) [поддерживает баланс: math.prob ~→ gd.bal.skillchance] · math.gametheory(L)~math.prob
-psy.kahneman(M)~gd.motivation · psy.neuro(M)~ld.horror
+═══════════════════════════════════════════
+## МАТЕМАТИКА (math) — векторы/линал критичны для Unity/AI
+**T1:** algebra — алгебра и функции (M) · sets — множества (S)
+**T2:** geometry — геометрия (M) · trig — тригонометрия (M) · combinatorics — комбинаторика (M)
+**T3:** vectors — векторы (M) [база для Unity/AI] · probability — вероятность (M)~gd.balance · statistics — статистика (M)
+**T4:** linalg — линейная алгебра (L) · graphs — графы (M)
+**T5:** gametheory — теория игр (L)
 
-## Деятельные треки (по часам, без теории-prereq)
-**Здоровье:** health.gym(habit) — регулярность; трекинг по сессиям.
-**Английский:** eng.grammar(M) · eng.vocab(M) · eng.speaking(L) · eng.listening(M) — прогресс по часам + репетитор.
-**Синтезатор:** synth.chords(M) · synth.rhythm(M)←chords · synth.ear(L)←chords · synth.improv(L)←ear · synth.repertoire(habit) ← трек «1 песня/нед» вливается сюда.
-**Blender:** bl.ui(S) · bl.modeling(M)←ui · bl.modifiers(M)←modeling · bl.uv(M)←modeling · bl.shading(L)←uv · bl.render(M)←shading.
+═══════════════════════════════════════════
+## ПСИХОЛОГИЯ / КОГНИТИВИСТИКА (psy)
+**T1:** system12 — Система 1/2 (Канеман) (S) · gestalt — гештальт и аффордансы (S)
+**T2:** heuristics — эвристики и искажения (M) · attention — внимание (M) · memory — память и когнитивная нагрузка (M)
+**T3:** flow — поток (M) · sdt — теория самодетерминации (M) · prospect — теория перспектив (M) · reinforce — обучение и подкрепление (M)
+**T4:** perception — восприятие, возбуждение (M) · fear — страх и реакция испуга (для хоррора) (M)
 
-Итого ≈ 90 узлов. MVP (по решению пользователя): вероятно 3 ядра (gd/wr/ld) + деятельные ≈ 50 узлов, остальное — позже.
+═══════════════════════════════════════════
+## КЛАВИШНЫЕ / ФОРТЕПИАНО (kb) — это игра на клавишах (не звукосинтез)
+**T1:** posture — посадка и аппликатура (S) · notes — чтение нот и обозначений аккордов (M)
+**T2:** intervals — интервалы (S) · scales — гаммы (M) · chords — базовые аккорды (M) · rhythm — ритм и тайминг (M)
+**T3:** changes — смена аккордов и паттерны (M) · handind — независимость рук (L) · ear — подбор на слух (L)
+**T4:** improv — импровизация (L) · synthesis — синтез звука (осцилляторы/фильтры/огибающие/LFO) (L) · midi — MIDI и DAW (M)
+**T5:** repertoire — репертуар (привычка: 1 песня/нед) (habit)
+
+═══════════════════════════════════════════
+## АНГЛИЙСКИЙ (eng) — параллельные направления, не строгая лестница (сид B1–B2)
+grammar — грамматика (M, 🛠) · vocab — лексика и коллокации/фразовые (M, 🛠) · pronunciation — произношение (M) · reading — чтение (M) · listening — аудирование (M, 📖) · speaking — разговорная беглость (L, 📖) · writing — письмо и структура (M) · gamevocab — лексика геймдева (S) · feedback — разбор ошибок с репетитором (habit)
+
+═══════════════════════════════════════════
+## BLENDER (bl)
+**T1:** ui — интерфейс/навигация (S) · modeling — базовое моделирование (M)
+**T2:** topology — топология и нормали (M) · modifiers — модификаторы (M)
+**T3:** uv — UV-развёртка (M) · texturing — PBR-текстуры и запекание (L) · shading — материалы/шейдинг (L)
+**T4:** lighting — освещение (M) · render — рендер (M) · sculpt — скульптинг (L)
+**T5:** retopo — ретопология (L)~sculpt · rigging — риггинг и анимация (L) · export — экспорт в Unity, LOD/оптимизация (M)
+
+═══════════════════════════════════════════
+## ЗДОРОВЬЕ (health) — это ПРИВЫЧКИ, не дерево навыков (трекинг, не градации)
+gym — регулярность зала · steps — 10–15к шагов · (метрики-привычки: сон, питание, прогрессивная нагрузка, мобильность/профилактика травм)
+
+═══════════════════════════════════════════
+Итого ≈ 130 узлов, 8 доменов знаний + клавишные/английский/Blender + здоровье(привычки). Порядок T1→T5 = простое→сложное, мастерство/артефакты в самом конце. Предзаполнение — PLAN §1.7 + §5.

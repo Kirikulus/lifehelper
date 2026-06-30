@@ -174,17 +174,19 @@ window.LH = window.LH || {};
     if (typeof budgetMin === 'number') e.budgetMin = budgetMin;
     budgetMin = e.budgetMin;
 
-    // вычистить прежние todo (оставляем done/partial/skip)
-    for (var id in e.items) if (e.items[id].status === 'todo') delete e.items[id];
+    // вычистить прежние todo, КРОМЕ зафиксированных вручную (locked) — их сохраняем
+    for (var id in e.items) if (e.items[id].status === 'todo' && !e.items[id].locked) delete e.items[id];
 
-    // сколько времени уже потрачено сегодня
-    var usedDone = 0;
-    for (var id2 in e.items) { var it = e.items[id2]; var a0 = activity(id2); if (a0 && a0.budget && isActed(it.status)) usedDone += (it.minutes || 0); }
+    // занятое время = сделанное + зафиксированные вручную todo (вычитаются из бюджета)
+    var used = 0;
+    for (var id2 in e.items) {
+      var it = e.items[id2], a0 = activity(id2);
+      if (a0 && a0.budget) { if (isActed(it.status)) used += (it.minutes || 0); else if (it.status === 'todo' && it.locked) used += (it.est || 0); }
+    }
+    var remaining = Math.max(0, budgetMin - used);
 
-    var remaining = Math.max(0, budgetMin - usedDone);
-
-    // кандидаты: активные, положенные сегодня, ещё не отмеченные
-    var cands = S.activities.filter(function (a) { return a.active !== false && isDue(a, date); });
+    // кандидаты: активные, положенные сегодня, ещё не размещённые (исключаем locked/отмеченные)
+    var cands = S.activities.filter(function (a) { return a.active !== false && !e.items[a.id] && isDue(a, date); });
 
     var free = cands.filter(function (a) { return !a.budget; });
     var budgeted = cands.filter(function (a) { return a.budget; });
@@ -278,6 +280,19 @@ window.LH = window.LH || {};
   function adjustBudget(date, delta) { var e = dayEntry(date, true); e.budgetMode = 'manual'; e.budgetMin = Math.max(0, e.budgetMin + delta); return generate(date); }
   function useRemainingOfDay(date) { var e = dayEntry(date, true); e.budgetMode = 'auto'; e.busyMin = 0; e.budgetMin = autoBudgetMinutes(0); return generate(date); }
   function useFullDay(date) { var e = dayEntry(date, true); e.budgetMode = 'manual'; e.busyMin = 0; e.budgetMin = S.settings.defaultBudgetMin; return generate(date); }
+  // правка времени конкретного дела на сегодня → фиксируем (locked) и пересобираем остальное
+  function setTaskTime(date, id, newMin) {
+    var a = activity(id), e = dayEntry(date, true), it = e.items[id];
+    if (it && it.status !== 'todo') return e;            // завершённые не трогаем
+    if (!it) it = e.items[id] = { status: 'todo', skill: a ? a.skill : null };
+    newMin = Math.max(0, Math.round(newMin));
+    var nom = (a && a.est) ? a.est : (newMin || 1);
+    it.est = newMin; it.locked = true; it.minutes = 0; it.xp = 0; it.status = 'todo';
+    it.reduced = !!(a && a.est && newMin < a.est);
+    it.baseXp = a ? Math.max(5, Math.round(a.xp * Math.min(newMin, nom) / nom)) : (it.baseXp || 0); // XP не раздувается выше номинала
+    return generate(date);
+  }
+  function unlockTask(date, id) { var e = dayEntry(date, true); if (e.items[id] && e.items[id].status === 'todo') { delete e.items[id]; } return generate(date); }
   function completeOnboarding(opts) {
     opts = opts || {};
     if (opts.budgetMin != null) S.settings.defaultBudgetMin = Math.max(30, Math.round(opts.budgetMin));
@@ -388,6 +403,7 @@ window.LH = window.LH || {};
     nowMinutes: nowMinutes, minutesUntilDayEnd: minutesUntilDayEnd, autoBudgetMinutes: autoBudgetMinutes, fmtClock: fmtClock,
     setBusyHours: setBusyHours, setManualMinutes: setManualMinutes, adjustBudget: adjustBudget,
     useRemainingOfDay: useRemainingOfDay, useFullDay: useFullDay, recomputeAuto: recomputeAuto,
+    setTaskTime: setTaskTime, unlockTask: unlockTask,
     completeOnboarding: completeOnboarding, isOnboarded: isOnboarded,
     dayEntry: dayEntry, weeklyGoal: weeklyGoal, weekCount: weekCount, weekMinutes: weekMinutes,
     mark: mark, clearMark: clearMark, deriveXP: deriveXP, pointsOn: pointsOn, dayComplete: dayComplete, streak: streak,
